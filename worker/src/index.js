@@ -1388,10 +1388,10 @@ async function handleApi(request, env) {
     const body = await getWatchdogSummary(env);
     return json(body, body.ok ? 200 : 503, corsHeaders());
   }
-  // Estado en vivo de los 8 workers, uno por uno. El panel del admin lo usa
+  // Estado en vivo de cada sistema del mapa, uno por uno (2026-12-05: antes 8 a mano). El panel del admin lo usa
   // para mostrar lo que ANDA, no solo lo que se rompió.
   if (method === 'GET' && pathname === '/watchdog/workers') {
-    const body = await probeWorkers();
+    const body = await probeWorkers(env);
     return json(body, 200, corsHeaders());
   }
   if (method === 'POST' && pathname === '/watchdog/run') {
@@ -1703,9 +1703,11 @@ export default {
     }
 
     if (env.ASSETS) {
-      const assetUrl =
-        pathname === '/' || pathname === '' ? new URL('/index.html', request.url).toString() : request.url;
-      const res = await env.ASSETS.fetch(new Request(assetUrl, request));
+      // 2026-12-05 (Mati: "porque esta caído?", ERR_TOO_MANY_REDIRECTS en el celular): con una sesión abierta, la raíz se
+      // pedía como '/index.html' y los assets de Cloudflare contestan a '/index.html' con un 307 a '/': el Worker le pasaba
+      // esa redirección al navegador, el navegador volvía a '/' y así sin fin. La raíz ya sirve index.html sola: el pedido
+      // va tal cual.
+      const res = await env.ASSETS.fetch(request);
       if (res.status !== 404) return res;
     }
 

@@ -20,6 +20,8 @@
  * NEON_PAQUETES_URL / NEON_GASTRO_URL) la familia 2/3 se omite sin romper.
  */
 
+import sistemasCopia from './generated/sistemas.json';
+
 // ── Neon por HTTP (sin dependencias: el endpoint /sql del driver serverless) ──
 async function neonSql(connStr, query, params = []) {
   const m = String(connStr || '').match(/@([^/]+)\//);
@@ -40,36 +42,120 @@ function artYmd(offsetDays = 0) {
   return d.toISOString().slice(0, 10);
 }
 
-// ── 1) Salud de workers ──────────────────────────────────────────────────────
-const WORKERS = [
-  { id: 'core-v2', label: 'onbox-core-v2 (núcleo paquetes)', url: 'https://onbox-core-v2.soporte-a90.workers.dev/' },
-  { id: 'ops', label: 'portal-logistico (ops)', url: 'https://portal-logistico.soporte-a90.workers.dev/' },
-  { id: 'portal', label: 'onbox-portal (sellers)', url: 'https://onbox-portal.soporte-a90.workers.dev/' },
-  { id: 'pedidos', label: 'onbox-pedidos', url: 'https://onbox-pedidos.soporte-a90.workers.dev/' },
-  { id: 'admin', label: 'onbox-admin', url: 'https://onbox-admin.soporte-a90.workers.dev/' },
-  { id: 'delivery', label: 'onbox-delivery-app (choferes)', url: 'https://onbox-delivery-app.soporte-a90.workers.dev/' },
-  { id: 'empaque', label: 'onbox-empaque (WMS)', url: 'https://onbox-empaque.soporte-a90.workers.dev/' },
-  { id: 'gastro', label: 'logistica-gastronomica-proxy', url: 'https://logistica-gastronomica-proxy.soporte-a90.workers.dev/health' },
-];
+// ── 1) Salud de los sistemas ─────────────────────────────────────────────────
+// 2026-12-05 (Mati: "Que vigile todo"): hasta hoy eran 8 workers escritos a mano y el ecosistema ya tiene más de 35. La lista
+// sale del mapa de arquitectura de onbox-universe (docs/equipo/mapa-pagina/sistemas.json, la escribe `npm run mapa`): Selenia
+// la lee de GitHub con su GITHUB_TOKEN y la guarda 6 h en el KV. Si no la puede leer, usa la copia que viaja con el Worker
+// (worker/src/generated/sistemas.json, `npm run sistemas:copiar`) y lo dice en un hallazgo: nunca en silencio.
+//   tipo 'worker' → https://<cf>.<subdominio>.workers.dev/   tipo 'pages' → https://<cf>.pages.dev/
+//   sonda false → no tiene URL pública (lo llaman otros workers por binding): se lista, no se prueba.
+// Estados de cada uno: ok · slow (más de 8 s) · down (5xx o no responde) · 'sin publicar' (Cloudflare contesta "error code:
+// 1042" o su página "There is nothing here yet": ese nombre no está publicado en workers.dev, como la carpeta vieja del core)
+// · 'sin URL' (sonda false).
+const SUBDOMINIO_DEFECTO = 'soporte-a90';
+const REPO_SISTEMAS_DEFECTO = 'onbox-developers/onbox-universe';
+const RUTA_SISTEMAS = 'docs/equipo/mapa-pagina/sistemas.json';
+const KV_SISTEMAS = 'sistemas:mapa';
+const TTL_SISTEMAS = 6 * 3600;
+const TANDA = 6;              // un Worker abre a lo sumo 6 conexiones a la vez: el resto espera y se le vencería el tiempo
+const ESPERA_MS = 10000;
+const LENTO_MS = 8000;
+const PROPIO = 'selenia-command-center';
+
+function listaValida(j) {
+  const l = j && Array.isArray(j.sistemas)
+    ? j.sistemas.filter((s) => s && typeof s.id === 'string' && typeof s.cf === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(s.cf))
+    : [];
+  return l.length ? l : null;
+}
+function conOrigen(j, origen, extra) {
+  return Object.assign({ sistemas: listaValida(j) || [], origen, fecha: (j && j.fecha) || null, commit: (j && j.commit) || null, aviso: null }, extra || {});
+}
+
+/** La lista de sistemas a vigilar: del mapa (KV o GitHub) o, si no se puede, de la copia que viaja con el Worker. */
+export async function sistemasAVigilar(env) {
+  const kv = env && env.SELENIA_KV;
+  if (kv) {
+    try { const c = await kv.get(KV_SISTEMAS, 'json'); if (listaValida(c)) return conOrigen(c, 'mapa', { guardada: true }); } catch (_) { /* sigue a GitHub */ }
+  }
+  const repo = String((env && env.SISTEMAS_REPO) || REPO_SISTEMAS_DEFECTO).trim();
+  const ref = String((env && env.SISTEMAS_REF) || 'master').trim();
+  const token = String((env && env.GITHUB_TOKEN) || '').trim();
+  let aviso;
+  if (!token) aviso = 'Selenia no tiene GITHUB_TOKEN para leer la lista del mapa';
+  else {
+    try {
+      const r = await fetch('https://api.github.com/repos/' + repo + '/contents/' + RUTA_SISTEMAS + '?ref=' + encodeURIComponent(ref), {
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'selenia-command-center' },
+        signal: AbortSignal.timeout(ESPERA_MS),
+      });
+      if (r.ok) {
+        const j = await r.json().catch(() => null);
+        if (listaValida(j)) {
+          if (kv) { try { await kv.put(KV_SISTEMAS, JSON.stringify(j), { expirationTtl: TTL_SISTEMAS }); } catch (_) { /* la próxima vuelve a leerla */ } }
+          return conOrigen(j, 'mapa');
+        }
+        aviso = 'la lista del mapa vino vacía o mal armada';
+      } else {
+        try { await r.body?.cancel(); } catch (_) {}
+        aviso = 'GitHub contestó ' + r.status + ' al pedir ' + RUTA_SISTEMAS + ' de ' + repo;
+      }
+    } catch (e) {
+      aviso = 'no pude leer la lista del mapa: ' + String((e && e.message) || e).slice(0, 120);
+    }
+  }
+  return conOrigen(sistemasCopia, 'copia', { aviso });
+}
+
+function urlDe(s, env) {
+  if (s.tipo === 'pages') return 'https://' + s.cf + '.pages.dev/';
+  return 'https://' + s.cf + '.' + String((env && env.WORKERS_SUBDOMINIO) || SUBDOMINIO_DEFECTO) + '.workers.dev/';
+}
+
+// Corre fn sobre items, de a `n` a la vez, y devuelve los resultados en el mismo orden.
+async function enTandas(items, n, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
+  }));
+  return out;
+}
+
+async function sondear(s, env) {
+  const base = { id: s.id, label: s.nombre || s.cf, cf: s.cf, grupo: s.grupo || null, descripcion: s.descripcion || '' };
+  if (s.cf === PROPIO) return Object.assign(base, { url: urlDe(s, env), estado: 'ok', http: null, ms: 0, nota: 'es la propia Selenia' });
+  if (s.sonda === false) return Object.assign(base, { url: null, estado: 'sin URL', http: null, ms: 0, nota: s.motivo || 'no tiene URL pública' });
+  const url = urlDe(s, env);
+  const t0 = Date.now();
+  try {
+    const r = await fetch(url, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': 'selenia-command-center (vigilancia)' }, signal: AbortSignal.timeout(ESPERA_MS) });
+    const ms = Date.now() - t0;
+    // El cuerpo siempre se lee o se cierra: uno abierto ocupa una de las 6 conexiones.
+    let sinPublicar = false;
+    // Cloudflare lo dice de dos formas según quién pregunta: en texto ('error code: 1042') o con su página "There is nothing here yet".
+    if (r.status === 404) { const txt = await r.text().catch(() => ''); sinPublicar = /error code:\s*1042|There is nothing here yet/i.test(txt.slice(0, 30000)); }
+    else { try { await r.body?.cancel(); } catch (_) {} }
+    const estado = sinPublicar ? 'sin publicar' : (r.status >= 500 ? 'down' : (ms > LENTO_MS ? 'slow' : 'ok'));
+    return Object.assign(base, { url, estado, http: r.status, ms });
+  } catch (e) {
+    return Object.assign(base, { url, estado: 'down', http: 0, ms: Date.now() - t0, error: String((e && e.message) || e).slice(0, 120) });
+  }
+}
+
+async function sondearSistemas(env) {
+  const lista = await sistemasAVigilar(env);
+  const filas = await enTandas(lista.sistemas, TANDA, (s) => sondear(s, env));
+  return { lista, filas };
+}
 
 /**
- * Estado EN VIVO de los 8 workers, uno por uno (no solo los que fallan).
- * checkWorkers() devuelve findings, o sea únicamente lo roto; para el panel
- * hace falta ver también lo que está bien, si no un tablero vacío es
- * indistinguible de un vigilante que no corrió.
+ * Estado EN VIVO de cada sistema, uno por uno (no solo los que fallan): checkWorkers() devuelve findings, o sea únicamente
+ * lo roto; para el panel hace falta ver también lo que está bien, si no un tablero vacío es indistinguible de un vigilante
+ * que no corrió. Lo muestra la tarjeta de Selenia del admin (/api/selenia/watchdog/workers).
  */
-export async function probeWorkers() {
-  const filas = await Promise.all(WORKERS.map(async (w) => {
-    const t0 = Date.now();
-    try {
-      const r = await fetch(w.url, { method: 'GET', signal: AbortSignal.timeout(10000) });
-      const ms = Date.now() - t0;
-      const estado = r.status >= 500 ? 'down' : (ms > 8000 ? 'slow' : 'ok');
-      return { id: w.id, label: w.label, url: w.url, estado, http: r.status, ms };
-    } catch (e) {
-      return { id: w.id, label: w.label, url: w.url, estado: 'down', http: 0, ms: Date.now() - t0, error: String(e?.message || e).slice(0, 120) };
-    }
-  }));
+export async function probeWorkers(env) {
+  const { lista, filas } = await sondearSistemas(env);
   return {
     ok: true,
     ts: new Date().toISOString(),
@@ -77,25 +163,35 @@ export async function probeWorkers() {
     total: filas.length,
     caidos: filas.filter((f) => f.estado === 'down').length,
     lentos: filas.filter((f) => f.estado === 'slow').length,
+    sin_publicar: filas.filter((f) => f.estado === 'sin publicar').length,
+    lista: { origen: lista.origen, fecha: lista.fecha, commit: lista.commit, aviso: lista.aviso },
   };
 }
 
-async function checkWorkers() {
+export async function checkWorkers(env) {
+  const { lista, filas } = await sondearSistemas(env);
   const out = [];
-  await Promise.all(WORKERS.map(async (w) => {
-    const t0 = Date.now();
-    try {
-      const r = await fetch(w.url, { method: 'GET', signal: AbortSignal.timeout(10000) });
-      const ms = Date.now() - t0;
-      if (r.status >= 500) {
-        out.push({ checkId: 'worker_down:' + w.id, system: 'workers', severity: 'critical', title: w.label + ' responde ' + r.status, detail: w.url + ' → HTTP ' + r.status + ' en ' + ms + 'ms', count: 1 });
-      } else if (ms > 8000) {
-        out.push({ checkId: 'worker_slow:' + w.id, system: 'workers', severity: 'warn', title: w.label + ' lento (' + ms + 'ms)', detail: w.url, count: 1 });
-      }
-    } catch (e) {
-      out.push({ checkId: 'worker_down:' + w.id, system: 'workers', severity: 'critical', title: w.label + ' NO RESPONDE', detail: w.url + ' → ' + String(e.message || e).slice(0, 140), count: 1 });
+  for (const f of filas) {
+    if (f.estado === 'down') {
+      const titulo = f.http ? (f.label + ' responde ' + f.http) : (f.label + ' NO RESPONDE');
+      out.push({ checkId: 'worker_down:' + f.id, system: 'workers', severity: 'critical', title: titulo, detail: f.url + ' → ' + (f.http ? ('HTTP ' + f.http + ' en ' + f.ms + 'ms') : (f.error || 'sin respuesta')), count: 1 });
+    } else if (f.estado === 'slow') {
+      out.push({ checkId: 'worker_slow:' + f.id, system: 'workers', severity: 'warn', title: f.label + ' lento (' + f.ms + 'ms)', detail: f.url, count: 1 });
     }
-  }));
+  }
+  const sinPublicar = filas.filter((f) => f.estado === 'sin publicar');
+  if (sinPublicar.length) {
+    out.push({ checkId: 'sistemas_sin_publicar', system: 'workers', severity: 'info',
+      title: sinPublicar.length + ' sistema(s) del mapa no están publicados en workers.dev',
+      detail: sinPublicar.map((f) => f.label + ' (' + f.cf + ')').join(', ') + '. Cloudflare contesta "error code: 1042". Si es a propósito (una carpeta vieja), no hay nada que hacer; si no, ese worker se borró o le apagaron workers_dev.',
+      count: sinPublicar.length });
+  }
+  if (lista.aviso) {
+    out.push({ checkId: 'sistemas_lista', system: 'workers', severity: 'info',
+      title: 'Selenia no pudo leer la lista de sistemas del mapa: usa la copia del ' + (lista.fecha || 'deploy'),
+      detail: lista.aviso + '. Un sistema nuevo no entra a la vigilancia hasta que se lea la lista o se vuelva a subir Selenia.',
+      count: 1 });
+  }
   return out;
 }
 
@@ -293,7 +389,7 @@ export async function runWatchdog(env, trigger = 'cron') {
   await ensureWatchdogSchema(db);
   const t0 = Date.now();
   const found = [];
-  found.push(...await checkWorkers());
+  found.push(...await checkWorkers(env));
   if (env.NEON_PAQUETES_URL) found.push(...await runSqlChecks(env.NEON_PAQUETES_URL, paquetesChecks(), 'paquetes'));
   if (env.NEON_GASTRO_URL) found.push(...await runSqlChecks(env.NEON_GASTRO_URL, gastroChecks(), 'gastronomia'));
 
