@@ -1388,10 +1388,10 @@ async function handleApi(request, env) {
     const body = await getWatchdogSummary(env);
     return json(body, body.ok ? 200 : 503, corsHeaders());
   }
-  // Estado en vivo de los 8 workers, uno por uno. El panel del admin lo usa
+  // Estado en vivo de cada sistema del mapa, uno por uno (2026-12-05: antes 8 a mano). El panel del admin lo usa
   // para mostrar lo que ANDA, no solo lo que se rompió.
   if (method === 'GET' && pathname === '/watchdog/workers') {
-    const body = await probeWorkers();
+    const body = await probeWorkers(env);
     return json(body, 200, corsHeaders());
   }
   if (method === 'POST' && pathname === '/watchdog/run') {

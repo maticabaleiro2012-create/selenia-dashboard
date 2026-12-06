@@ -12,7 +12,8 @@
     "deploy": "wrangler deploy",
     "open": "node scripts/selenia-open.cjs",
     "test:e2e": "node scripts/e2e-selenia.mjs",
-    "test": "node --test \"worker/test/*.test.mjs\""
+    "test": "node --test \"worker/test/*.test.mjs\"",
+    "sistemas:copiar": "node scripts/copiar-sistemas.mjs"
   },
   "engines": {
     "node": ">=18"

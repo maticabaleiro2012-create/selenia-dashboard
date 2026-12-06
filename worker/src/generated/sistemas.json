@@ -1,0 +1,344 @@
+{
+ "nota": "Lista de sistemas que vigila Selenia. La escribe scripts/mapa/generar-pagina.mjs (npm run mapa); no editar a mano.",
+ "fecha": "2026-12-05",
+ "commit": "481a5674",
+ "sistemas": [
+  {
+   "id": "core-v2",
+   "cf": "onbox-core-v2",
+   "nombre": "core-v2",
+   "grupo": "centro",
+   "descripcion": "API central sobre Neon: pedidos, stock, catálogo, WMS, empaque, contabilidad, correos y agentes de WhatsApp.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "portal",
+   "cf": "onbox-portal",
+   "nombre": "portal",
+   "grupo": "pantallas",
+   "descripcion": "Portal de clientes (ERP de los sellers); también sirve la vidriera de OnBox Market.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "finance",
+   "cf": "onbox-finance",
+   "nombre": "finance",
+   "grupo": "pantallas",
+   "descripcion": "Finanzas de OnBox: cuentas corrientes, facturación y cobranza de los clientes de logística.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "admin",
+   "cf": "onbox-admin",
+   "nombre": "admin",
+   "grupo": "pantallas",
+   "descripcion": "Torre de control de OnBox: administración central (clientes, usuarios, tarifas).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "ops",
+   "cf": "portal-logistico",
+   "nombre": "ops",
+   "grupo": "pantallas",
+   "descripcion": "Portal logístico: despacho, rutas, colectas y última milla.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "gastro-backend",
+   "cf": "logistica-gastronomica-proxy",
+   "nombre": "gastro · backend",
+   "grupo": "gastro",
+   "descripcion": "Backend de Gastronomía: locales, cadetes, turnos y coberturas, altas, y el WhatsApp de la división. Tiene su propia base en Neon.",
+   "tipo": "worker",
+   "sonda": true,
+   "repo": "modules/app-clientes-gastronomia-onbox"
+  },
+  {
+   "id": "gastro-finanzas",
+   "cf": "onbox-finanzas",
+   "nombre": "gastro · finanzas",
+   "grupo": "gastro",
+   "descripcion": "Panel de finanzas de Gastronomía (pagos, gastos y gestión), con su pantalla adentro del mismo worker.",
+   "tipo": "worker",
+   "sonda": true,
+   "repo": "modules/app-clientes-gastronomia-onbox"
+  },
+  {
+   "id": "onbox-core",
+   "cf": "onbox-core",
+   "nombre": "onbox-core",
+   "grupo": "centro",
+   "descripcion": "API central anterior a core-v2 (también en Neon): la siguen usando Pedidos, el portal y los webhooks.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "delivery-app",
+   "cf": "onbox-delivery-app",
+   "nombre": "delivery-app",
+   "grupo": "pantallas",
+   "descripcion": "App de los choferes (PWA): entregas, colectas y escaneo.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "onbox-webhooks",
+   "cf": "onbox-webhooks",
+   "nombre": "onbox-webhooks",
+   "grupo": "ml",
+   "descripcion": "Webhooks de Mercado Libre y único renovador de sus tokens.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "stock-y-precios-ml",
+   "cf": "stock-y-precios-ml",
+   "nombre": "stock-y-precios-ml",
+   "grupo": "ml",
+   "descripcion": "Sincroniza stock y precios hacia Mercado Libre.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "modules-docas-mcp",
+   "cf": "docas-mcp",
+   "nombre": "docas-mcp",
+   "grupo": "agentes",
+   "descripcion": "Conector \"OnBox\" para Claude (MCP).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "pedidos",
+   "cf": "onbox-pedidos",
+   "nombre": "pedidos",
+   "grupo": "pantallas",
+   "descripcion": "Toma de pedidos: el alta de un pedido de venta directa (botón Nuevo pedido del ERP y app Pedidos).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "tiendanube-integration",
+   "cf": "worker-tienda-nube",
+   "nombre": "tiendanube",
+   "grupo": "tiendas",
+   "descripcion": "Integración con Tiendanube.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "modules-api",
+   "cf": "onbox-api",
+   "nombre": "api",
+   "grupo": "tiendas",
+   "descripcion": "API pública para integraciones de terceros.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "shopify-integration",
+   "cf": "onbox-shopify-integration",
+   "nombre": "shopify",
+   "grupo": "tiendas",
+   "descripcion": "Integración con Shopify.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "modules-marketplace-blueprint",
+   "cf": "onbox-market",
+   "nombre": "marketplace-blueprint",
+   "grupo": "tiendas",
+   "descripcion": "OnBox Market: API y vidriera.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "modules-empaque",
+   "cf": "onbox-empaque",
+   "nombre": "empaque",
+   "grupo": "pantallas",
+   "descripcion": "Empaque: la pantalla del sector de empaquetado (cola, armado, etiqueta y remito).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "ml-replication",
+   "cf": "onbox-ml-replication",
+   "nombre": "ml-replication",
+   "grupo": "ml",
+   "descripcion": "Réplica de publicaciones de Mercado Libre entre cuentas.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "selenia",
+   "cf": "selenia-command-center",
+   "nombre": "selenia",
+   "grupo": "agentes",
+   "descripcion": "Selenia, el centro de control: vigila las apps y los sistemas, audita y avisa los picos de errores.",
+   "tipo": "worker",
+   "sonda": true,
+   "repo": "modules/selenia-dashboard"
+  },
+  {
+   "id": "leerproductosml",
+   "cf": "leerproductosml",
+   "nombre": "leerproductosml",
+   "grupo": "ml",
+   "descripcion": "Líneas de pedido de Mercado Libre y stock FIFO.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "workerfinanciero",
+   "cf": "workerfinanciero",
+   "nombre": "workerfinanciero",
+   "grupo": "ml",
+   "descripcion": "Cálculo financiero de las ventas de Mercado Libre (reintegros y cuotas).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "afip-integration",
+   "cf": "onbox-facturacion",
+   "nombre": "afip",
+   "grupo": "fiscal",
+   "descripcion": "Facturación electrónica (AFIP/ARCA).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "core",
+   "cf": "onbox-core-carpeta-vieja",
+   "nombre": "core",
+   "grupo": "centro",
+   "descripcion": "Carpeta vieja de la API central: el código de hoy está en `onbox-core/`.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "woocommerce-integration",
+   "cf": "onbox-woocommerce-integration",
+   "nombre": "woocommerce",
+   "grupo": "tiendas",
+   "descripcion": "Integración con WooCommerce.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "onbox-llamadas",
+   "cf": "onbox-llamadas",
+   "nombre": "onbox-llamadas",
+   "grupo": "agentes",
+   "descripcion": "Llamadas por teléfono a Mati desde las sesiones de desarrollo (aislado: sólo Twilio y Claude; nace apagado).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "onbox-tracking",
+   "cf": "onbox-tracking",
+   "nombre": "onbox-tracking",
+   "grupo": "pantallas",
+   "descripcion": "Página pública de seguimiento de pedidos (sólo lee).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "inventario",
+   "cf": "onbox-inventario",
+   "nombre": "inventario",
+   "grupo": "pantallas",
+   "descripcion": "Portal chico de stock y lotes.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "ml-integration",
+   "cf": "onbox-ml-integration",
+   "nombre": "ml",
+   "grupo": "ml",
+   "descripcion": "Mercado Libre: conexión de cuentas (OAuth) y factura.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "impuestos",
+   "cf": "onbox-impuestos",
+   "nombre": "impuestos",
+   "grupo": "fiscal",
+   "descripcion": "Reportes impositivos.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "modules-mcp",
+   "cf": "onbox-mcp",
+   "nombre": "mcp",
+   "grupo": "agentes",
+   "descripcion": "Conector MCP de OnBox para el personal (entra con su usuario de ops).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "label-scanner-worker",
+   "cf": "label-scanner-worker",
+   "nombre": "label-scanner-worker",
+   "grupo": "agentes",
+   "descripcion": "Puente entre la app Android del escáner de etiquetas y Neon.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "onbox-market",
+   "cf": "onbox-market-admin",
+   "nombre": "onbox-market",
+   "grupo": "pantallas",
+   "descripcion": "Panel de gestión de OnBox Market (sub-markets).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "meta-replica",
+   "cf": "onbox-meta-replica",
+   "nombre": "meta-replica",
+   "grupo": "agentes",
+   "descripcion": "Copia el Instagram de Kevi a su página de Facebook cada 15 minutos.",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "mapa-grupo-docas",
+   "cf": "mapa-grupo-docas",
+   "nombre": "mapa-grupo-docas",
+   "grupo": "pantallas",
+   "descripcion": "Página interna del mapa de Grupo Docas (aislada, no toca nada productivo).",
+   "tipo": "worker",
+   "sonda": true
+  },
+  {
+   "id": "paquetes",
+   "cf": "onbox-paquetes",
+   "nombre": "paquetes",
+   "grupo": "fiscal",
+   "descripcion": "Arma los paquetes de facturación (PDF y Excel) de la cobranza; sólo lo llama finance.",
+   "tipo": "worker",
+   "sonda": false,
+   "motivo": "no tiene URL pública (workers_dev = false): lo llaman otros workers por binding"
+  },
+  {
+   "id": "web-site",
+   "cf": "onbox-logistics",
+   "nombre": "web-site",
+   "grupo": "pantallas",
+   "descripcion": "Sitio público (estático, Cloudflare Pages).",
+   "tipo": "pages",
+   "sonda": true
+  }
+ ]
+}
